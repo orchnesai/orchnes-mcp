@@ -1,0 +1,12 @@
+# Verification ledger — 2026-12-29
+- User approved development, explicit requirement: existing GitHub architecture not broken.
+- Two separate clean read-only source clones pinned to CLI main 48c637eb and 360 v0.3.1 4df37d1. MCP candidate is separate; no existing source edit.
+- Catalog 5 RED then 5 GREEN; sixth compatibility test RED then GREEN.
+- MCP transport 6 RED then 6 GREEN with actual official SDK in-process fetch.
+- Native loopback test RED for missing adapter. Initial wire host assertion false positive because fetch normalizes Host; replaced with actual node:http client and verified 403. Full suite 13/13.
+- Wrangler dev local attempt stopped due uv_interface_addresses system error; independent Miniflare/workerd local bundle, no cloud deployment, 5/5 actual tool calls plus initialization/negative path/origin/challenge success. First Miniflare v5 options attempt failed schema; converted documented v4 options and retested actual workerd successfully.
+- Full 131 source blobs + 2 docs exact checked; both originals clean.
+- Independent review and further test refinements pending; no marketplace or production success claimed.
+- Independent reviewer found immutable checkout, slow-stream timeout, response bound and direct dependency issues. Red tests observed then fixed. Legacy 15/15 passed; official Inspector modern pinned initially failed (no fallback), upgraded to stable SDK v2.6.0, retained v1 client regression: 16/16 passed.
+- Actual Inspector 2.21.0 legacy and modern pinned five calls each + negative returned isError. Local workerd both eras five tools each pass. No model, no public endpoint. Static listChanged true→false fixed and tested both eras, full 16/16 and workerd rerun.
+- Both prod/full npm audits exit 0, 0 known advisories. Source matches all 133. Final local artifact no API tokens or package mutations elsewhere.

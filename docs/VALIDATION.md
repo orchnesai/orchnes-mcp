@@ -1,0 +1,12 @@
+# ORCHNES Skills MCP v0.1.0 — validation summary
+2026-12-29. Local preview candidate; not publicly deployed.
+
+- Node.js 24.24.0, official MCP server SDK 2.6.0, official legacy client 1.32.3 and modern client 2.6.0. **16/16 tests passed** after the final static-capability correction. Tests cover catalog, exact source provenance, malformed inputs, unknown tools, path traversal, unknown targets, origin, host rebinding prevention on the local adapter, malformed/oversize requests, single JSON-RPC objects only, 4s slow stream deadline, health/challenge, independent concurrent clients, pinned modern negotiation without fallback, and legacy HTTP.
+- Native loopback SDK calls passed; official MCP Inspector 2.21.0 on loopback exercised both pinned legacy 2025-11-25 and modern 2026-07-28 negotiation, five actual tool calls in each era, list and one negative path rejected in each era. Follow-up static list-change capability regression tested after that run.
+- Actual local Cloudflare workerd (Miniflare 5.20261217.1) executed five tools in each protocol era, plus negative path, origin, batch and size rejection, synthetic challenge.
+- Source comparison matched 131 skill/reference documents + 2 documentation blobs byte-for-byte at exact Git commits. Original cloned repositories clean; no remote writes to existing repositories, no changes to release tags or packages.
+- Independent QA reviewed and re-ran the candidate. Initial findings (immutable local checkout, absolute body deadline, bounded tool output, no batches, exact dev dependencies) were addressed with failing then passing checks; final independent re-review reported no critical/important defect in local scope. Static advertised list-change capability corrected with both era tests. 
+- NPM registry audit reported 0 known advisories in production and full development dependency sets at check time. This is not a guarantee of no vulnerability.
+- No model call, paid request, API key, real user data, GitHub write, cloud deployment or marketplace submission. Production CPU/rate/concurrency limits and external HTTPS access unverified; browser CORS not established. Public hosting/account configuration, policy review, domain verification, real ChatGPT tool behavior and directory review remain required.
+
+Exact sources: see README.md. Final artifact component hashes in docs/final-sha256.txt. No arbitrary file access or command execution exposed.

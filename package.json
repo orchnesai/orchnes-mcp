@@ -1,0 +1,27 @@
+{
+  "name": "@orchnes/skills-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "start": "node src/node-server.mjs",
+    "build:worker": "esbuild src/worker.mjs --bundle --platform=browser --format=esm --external:node:* --outfile=dist/worker.mjs",
+    "test:worker": "node scripts/worker-smoke.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.6.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.6.0",
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "esbuild": "0.28.2",
+    "miniflare": "5.20261217.1",
+    "wrangler": "4.177.0"
+  }
+}
