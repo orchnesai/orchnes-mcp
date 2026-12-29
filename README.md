@@ -1,8 +1,14 @@
-# ORCHNES Skills MCP (preview candidate)
+# ORCHNES Skills MCP (public preview)
 
 An independent read-only Model Context Protocol service for the public ORCHNES 360 skills library. It does not modify ORCHNES CLI, install skills on the user's machine, call a model, execute commands, browse the web, or access private repositories. The existing open-source repositories and package releases are unchanged.
 
 **Source snapshots:** [ORCHNES 360 v0.3.1](https://github.com/orchnesai/orchnes-360/tree/4df37d1ee108d9b9e1ba8616a41b341116273690) and [CLI v0.3.0 documentation](https://github.com/orchnesai/orchnes-cli/tree/48c637eb4718f70df28a77a606bb5f07a4df5e4f). The catalog includes 26 skills, 105 Markdown references, and two public documentation files. Source text is preserved and attributed under the MIT license.
+
+## Public preview endpoint
+
+The independent service is live at `https://mcp.orchnes.dev/mcp` using Streamable HTTP, with no authentication or separate ORCHNES charge. The health endpoint is `https://mcp.orchnes.dev/healthz`. Connect only to a trusted client, and use public or fictional queries; no model calls, execution, private-file access or user account is provided.
+
+[Privacy notice](docs/PRIVACY.md) · [Terms of use](docs/TERMS.md) · [Support](docs/SUPPORT.md)
 
 ## Tools
 | Tool | Function | Boundary |
@@ -39,4 +45,4 @@ npm run build:worker
 npm run test:worker
 ```
 
-See `docs/DEPLOYMENT.md` for the approval boundary, production gates and rollback. The supplied Wrangler configuration deliberately has no live public route. No public marketplace listing or production HTTPS test is claimed.
+See [deployment and evidence](docs/DEPLOYMENT.md) for the production preview, tests, operational limits and rollback. The repository's Wrangler configuration deliberately has no automatic live route; the dedicated public hostname was configured separately. Live HTTPS SDK compatibility and request validation were tested on 29 December 2026. ChatGPT model interaction, marketplace review, and listing acceptance are separate and are not claimed.
