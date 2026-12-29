@@ -1,6 +1,6 @@
-# ORCHNES Skills MCP — privacy notice (review draft)
+# ORCHNES Skills MCP — privacy notice
 
-This notice becomes effective only after the publisher approves it and it is published on the main branch. It covers the ORCHNES Skills MCP service at https://mcp.orchnes.dev/mcp, not the offline ORCHNES 360 library, CLI or other products.
+Effective date: 30 December 2026 (Türkiye time), upon publication on the main branch. It covers the ORCHNES Skills MCP service at https://mcp.orchnes.dev/mcp, not the offline ORCHNES 360 library, CLI or other products.
 
 The responsible publisher is Ömer Faruk Alibal, acting individually under the ORCHNES brand. For private privacy and data-rights enquiries, contact privacy@orchnes.com. For legal correspondence, contact legal@orchnes.com.
 

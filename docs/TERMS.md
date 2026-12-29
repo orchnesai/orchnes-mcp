@@ -1,6 +1,6 @@
-# ORCHNES Skills MCP — terms of use (review draft)
+# ORCHNES Skills MCP — terms of use
 
-These terms become effective only after publisher approval and publication on the repository's main branch. Publisher: Ömer Faruk Alibal, acting individually under the ORCHNES project brand. Legal enquiries: legal@orchnes.com. No registered company status, partnership or endorsement by host providers is represented.
+Effective date: 30 December 2026 (Türkiye time), upon publication on the main branch. Publisher: Ömer Faruk Alibal, acting individually under the ORCHNES project brand. Legal enquiries: legal@orchnes.com. No registered company status, partnership or endorsement by host providers is represented.
 
 ORCHNES Skills MCP provides read-only access to a version-pinned public catalog of skills and references. There is no separate ORCHNES charge or account. Host providers may impose their own account, feature or pricing requirements. The [MIT license](../LICENSE) applies to the software; these terms do not diminish its permissions.
 
