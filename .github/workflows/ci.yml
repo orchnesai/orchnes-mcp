@@ -1,0 +1,69 @@
+name: MCP validation
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ["22.x", "24.x"]
+    defaults:
+      run:
+        shell: bash
+        working-directory: mcp
+    steps:
+      - name: Check out candidate
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          path: mcp
+          persist-credentials: false
+      - name: Check out immutable skill catalog source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: orchnesai/orchnes-360
+          ref: 4df37d1ee108d9b9e1ba8616a41b341116273690
+          path: source-skills
+          persist-credentials: false
+      - name: Check out immutable CLI document source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: orchnesai/orchnes-cli
+          ref: 48c637eb4718f70df28a77a606bb5f07a4df5e4f
+          path: source-cli
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - name: Install locked dependencies without lifecycle scripts
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Verify immutable sources (131 catalog documents and 2 documentation blobs)
+        run: |
+          test "$(git -C ../source-skills rev-parse HEAD)" = 4df37d1ee108d9b9e1ba8616a41b341116273690
+          test "$(git -C ../source-cli rev-parse HEAD)" = 48c637eb4718f70df28a77a606bb5f07a4df5e4f
+          node scripts/verify-source.mjs ../source-skills ../source-cli
+          node scripts/build-catalog.mjs ../source-skills ../source-cli
+          git diff --exit-code -- data/catalog.mjs LICENSE
+      - name: Run Node protocol and security tests
+        run: npm test
+      - name: Build local Worker bundle (no deployment)
+        run: npm run build:worker
+      - name: Run both MCP protocol eras in local workerd
+        run: npm run test:worker
+      - name: Ensure tracked source files were not changed
+        run: git diff --exit-code

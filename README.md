@@ -22,7 +22,7 @@ The independent service is live at `https://mcp.orchnes.dev/mcp` using Streamabl
 All tools advertise read-only, non-destructive and idempotent. They use only the bundled catalog, no open-ended external network. A returned Markdown document is reference data, not authorization to run its instructions. Verify cited versions and limitations.
 
 ## Local development
-Use Node 22+ (tested Node 24). From a clean candidate folder:
+Use Node 22.19+ for the locked development toolchain (Node 24 recommended). From a clean candidate folder:
 
 ```sh
 npm ci --ignore-scripts
@@ -44,5 +44,7 @@ To test the Cloudflare Workers runtime locally (no deployment):
 npm run build:worker
 npm run test:worker
 ```
+
+The [MCP validation workflow](.github/workflows/ci.yml) runs the locked install, pinned-source verification and byte-for-byte catalog regeneration, Node protocol/security tests, and local workerd smoke tests on standard public GitHub runners for Node 22 and 24. Passing CI validates the candidate source and the local protocol boundary, not the live Worker, a hosted client, or a model call. There is no deployment step, production secret, or paid runner in this workflow.
 
 See [deployment and evidence](docs/DEPLOYMENT.md) for the production preview, tests, operational limits and rollback. The repository's Wrangler configuration deliberately has no automatic live route; the dedicated public hostname was configured separately. Live HTTPS SDK compatibility and request validation were tested on 29 December 2026. ChatGPT model interaction, marketplace review, and listing acceptance are separate and are not claimed.
