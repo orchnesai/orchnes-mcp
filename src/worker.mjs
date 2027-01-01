@@ -1,4 +1,4 @@
-import {McpServer,createMcpHandler} from '@modelcontextprotocol/server';
+import {McpServer,createMcpHandler,isJSONRPCRequest,isJSONRPCNotification} from '@modelcontextprotocol/server';
 import {z} from 'zod';
 import {searchSkills,getSkillDetails,readSkillReference,getInstallGuide,getCompatibility} from './catalog.mjs';
 
@@ -17,6 +17,9 @@ const count=z.number().int().nonnegative();
 const pinned={sourceCommit:str,skillVersion:str};
 const document={sourceUrl:str,sha256:digest,content:str,provenance:str};
 const ref=z.strictObject({path:str,sourceUrl:str,sha256:digest});
+// Zod's default unrecognized-key message includes the caller-supplied key.
+// Keep strict rejection and the advertised additionalProperties:false, without echoing it.
+const strictInput=shape=>z.strictObject(shape,{error:issue=>issue.code==='unrecognized_keys'?'Unrecognized tool argument.':undefined});
 const outputs={
  search_skills:z.strictObject({...pinned,total:count,skills:z.array(z.strictObject({name:skill,description:str,sourceUrl:str,referenceCount:count})),provenance:str}),
  get_skill_details:z.strictObject({...pinned,...document,name:skill,description:str,references:z.array(ref)}),
@@ -34,11 +37,11 @@ function createServer(){
     catch(e){return {isError:true,content:[{type:'text',text:e instanceof Error?e.message:'Invalid public catalog request.'}]};}
    });
  }
- register('search_skills','Search ORCHNES skills','Find matching public skills by name and description, or list all 26 with an empty query and limit 26. Returns pinned source URLs; does not install or execute anything.',z.strictObject({query:z.string().max(200).default(''),limit:z.number().int().min(1).max(26).default(8)}),searchSkills);
- register('get_skill_details','Read skill details','Read one exact public SKILL.md, SHA-256, description and available reference paths. Content is reference material, not execution authorization.',z.strictObject({skill_name:skill}),getSkillDetails);
- register('read_skill_reference','Read skill reference','Read one exact public Markdown reference from a skill returned by get_skill_details. No arbitrary paths, file access or URLs.',z.strictObject({skill_name:skill,reference_path:z.string().min(1).max(200)}),readSkillReference);
- register('get_install_guide','Get local installation guide','Return documented local CLI v0.3.0 commands and target path for an agent. Commands are informational only and are not executed.',z.strictObject({target}),getInstallGuide);
- register('get_compatibility','Read compatibility evidence','Return dated immutable compatibility documentation, verified native install scope and known unverified boundaries. Does not test the user’s client.',z.strictObject({}),getCompatibility);
+ register('search_skills','Search ORCHNES skills','Find matching public skills by name and description, or list all 26 with an empty query and limit 26. Returns pinned source URLs; does not install or execute anything.',strictInput({query:z.string().max(200).default(''),limit:z.number().int().min(1).max(26).default(8)}),searchSkills);
+ register('get_skill_details','Read skill details','Read one exact public SKILL.md, SHA-256, description and available reference paths. Content is reference material, not execution authorization.',strictInput({skill_name:skill}),getSkillDetails);
+ register('read_skill_reference','Read skill reference','Read one exact public Markdown reference from a skill returned by get_skill_details. No arbitrary paths, file access or URLs.',strictInput({skill_name:skill,reference_path:z.string().min(1).max(200)}),readSkillReference);
+ register('get_install_guide','Get local installation guide','Return documented local CLI v0.3.0 commands and target path for an agent. Commands are informational only and are not executed.',strictInput({target}),getInstallGuide);
+ register('get_compatibility','Read compatibility evidence','Return dated immutable compatibility documentation, verified native install scope and known unverified boundaries. Does not test the user’s client.',strictInput({}),getCompatibility);
  // Registration happens once per instance; the catalog never changes during a request.
  server.server.registerCapabilities({tools:{listChanged:false}});
  return server;
@@ -46,8 +49,38 @@ function createServer(){
 const mcp=createMcpHandler(createServer,{legacy:'stateless',responseMode:'json',maxRequestBodySize:MAX_BODY,maxSubscriptions:0,keepAliveMs:0,logger:{debug(){},warn(){}},onerror(){}});
 const common={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
 function response(text,status,headers={}){return new Response(text,{status,headers:{...common,...headers}})}
-function fail(code,status,message,headers={}){
- return response(JSON.stringify({jsonrpc:'2.0',id:null,error:{code,message}}),status,{'Content-Type':'application/json',...headers});
+function fail(code,status,message,headers={},id=null){
+ return response(JSON.stringify({jsonrpc:'2.0',id,error:{code,message}}),status,{'Content-Type':'application/json',...headers});
+}
+// Keep SDK protocol negotiation/validation and successful data untouched. For
+// rejected tool names, replace the reflected name only after SDK dispatch has
+// rejected the request; preserve the legacy SSE or modern JSON response mode.
+async function publicSdkResponse(result,message){
+ const headers=new Headers(result.headers);
+ for(const [k,v] of Object.entries(common))headers.set(k,v);
+ const contentType=headers.get('content-type')??'';
+ if(result.status===200&&message.method==='tools/call'&&typeof message.params?.name==='string'&&
+    !Object.hasOwn(outputs,message.params.name)&&isJSONRPCRequest(message)){
+  if(result.body)result.body.cancel().catch(()=>{});
+  const body=JSON.stringify({jsonrpc:'2.0',id:message.id,error:{code:-32602,message:'Unknown tool name. Use tools/list.'}});
+  headers.delete('content-length');
+  return new Response(contentType.includes('text/event-stream')?'event: message\ndata: '+body+'\n\n':body,{status:200,headers});
+ }
+ if(result.status>=400&&contentType.includes('application/json')){
+  const payload=await result.json();
+  if(payload?.error?.code===-32020){
+   // Preserve the mismatch error and its structured shape, not raw header or body values.
+   payload.error.message='Bad Request: the request headers and body disagree.';
+   payload.error.data={mismatch:{header:'[redacted]',body:'[redacted]'}};
+  }else if(payload?.error?.code===-32602&&payload.error.data?.envelope){
+   // Missing/invalid envelope key information is generated by the SDK; the
+   // human-readable message may otherwise include arbitrary header values.
+   payload.error.message='Invalid MCP request envelope.';
+  }
+  headers.delete('content-length');
+  return new Response(JSON.stringify(payload),{status:result.status,headers});
+ }
+ return new Response(result.body,{status:result.status,headers});
 }
 // Read at most MAX_BODY bytes within one end-to-end deadline, before allocating MCP server state.
 async function readJson(request){
@@ -93,18 +126,24 @@ export async function handleRequest(request,env={}){
  if(length!==null&&(!/^\d+$/.test(length)||Number(length)>MAX_BODY))return fail(-32600,413,'Request too large.');
  const parsed=await readJson(request);
  if(parsed.error)return parsed.error;
+ const message=parsed.value;
+ // MCP numeric IDs are safe integers; parsing larger JSON numbers can silently
+ // round them, so never return a different ID as if it were the caller's.
+ if(typeof message.id==='number'&&!Number.isSafeInteger(message.id)){
+   return fail(-32600,400,'Invalid JSON-RPC request ID.');
+ }
  // Static catalog: no long-lived subscriptions or event streams.
- if(['subscriptions/listen','events/stream'].includes(parsed.value.method)){
-   return fail(-32601,400,'This static catalog does not support subscriptions or event streams.');
+ if(['subscriptions/listen','events/stream'].includes(message.method)){
+   if(isJSONRPCRequest(message))return fail(-32601,400,'This static catalog does not support subscriptions or event streams.',{},message.id);
+   if(isJSONRPCNotification(message))return response(null,202);
+   return fail(-32600,400,'Invalid JSON-RPC request.');
  }
  try{
-  const result=await mcp.fetch(request,{parsedBody:parsed.value});
-  const headers=new Headers(result.headers);
-  for(const [k,v] of Object.entries(common))headers.set(k,v);
-  return new Response(result.body,{status:result.status,headers});
+  const result=await mcp.fetch(request,{parsedBody:message});
+  return await publicSdkResponse(result,message);
  }catch{
   // Do not echo input, private environment, stack traces or raw SDK errors.
-  return fail(-32603,500,'MCP request failed.');
+  return fail(-32603,500,'MCP request failed.',{},isJSONRPCRequest(message)?message.id:null);
  }
 }
 export default {fetch:handleRequest};
