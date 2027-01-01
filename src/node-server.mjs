@@ -11,6 +11,13 @@ export async function createLocalServer({port=3000,env={}}={}){
    const headers=new Headers();
    for(const [k,v] of Object.entries(req.headers))if(v!==undefined)headers.set(k,Array.isArray(v)?v.join(', '):v);
    if(!req.url?.startsWith('/')||req.url.startsWith('//')){res.writeHead(400);res.end();return;}
+   // WHATWG Request forbids TRACE; reject it at the Node boundary instead
+   // of allowing its constructor to turn an unsupported verb into HTTP 500.
+   if(method==='TRACE'){
+    const mcpPath=new URL('http://127.0.0.1'+req.url).pathname==='/mcp';
+    res.writeHead(mcpPath?405:404,{'Content-Type':'text/plain','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...(mcpPath?{Allow:'POST'}:{})});
+    res.end(mcpPath?'Only POST is supported for this stateless endpoint.':'Not found');return;
+   }
    const input=new Request('http://127.0.0.1'+req.url,{method,headers,...(['GET','HEAD'].includes(method)?{}:{body:Readable.toWeb(req),duplex:'half'})});
    const response=await handleRequest(input,env);
    res.writeHead(response.status,Object.fromEntries(response.headers));

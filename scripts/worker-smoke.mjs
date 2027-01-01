@@ -20,6 +20,36 @@ try{
  const headers={'Content-Type':'application/json','Accept':'application/json, text/event-stream'};
  assert.equal((await mf.dispatchFetch(endpoint,{method:'POST',headers,body:'[{"jsonrpc":"2.0","id":1,"method":"ping"}]'})).status,400);
  assert.equal((await mf.dispatchFetch(endpoint,{method:'POST',headers,body:'x'.repeat(17000)})).status,413);
+ const fixture='synthetic-worker-redaction-fixture';
+ const rawPost=(body,extra={})=>mf.dispatchFetch(endpoint,{method:'POST',headers:{...headers,...extra},body:typeof body==='string'?body:JSON.stringify(body)});
+ const wire=async(response)=>{
+  const text=await response.text();
+  const data=response.headers.get('content-type')?.includes('text/event-stream')?text.split('\n').find(line=>line.startsWith('data: '))?.slice(6):text;
+  assert.ok(!text.includes(fixture));
+  return JSON.parse(data);
+ };
+ const blocked=await rawPost({jsonrpc:'2.0',id:'worker-fixture',method:'subscriptions/listen'});
+ assert.equal(blocked.status,400);assert.equal((await blocked.json()).id,'worker-fixture');
+ const notification=await rawPost({jsonrpc:'2.0',method:'events/stream'});
+ assert.equal(notification.status,202);assert.equal(await notification.text(),'');
+ const unsafe=await rawPost('{"jsonrpc":"2.0","id":9007199254740993,"method":"ping"}');
+ assert.equal(unsafe.status,400);assert.equal((await unsafe.json()).id,null);
+ const rawTool=(name,args,modern=false)=>({jsonrpc:'2.0',id:18,method:'tools/call',params:{name,arguments:args,...(modern?{_meta:{
+  'io.modelcontextprotocol/protocolVersion':'2026-07-28',
+  'io.modelcontextprotocol/clientInfo':{name:'worker-fixture',version:'1'},
+  'io.modelcontextprotocol/clientCapabilities':{}
+ }}:{})}});
+ const modernHeaders=name=>({'MCP-Protocol-Version':'2026-07-28','Mcp-Method':'tools/call','Mcp-Name':name});
+ for(const modern of [false,true]){
+  const extra=modern?modernHeaders(fixture):{};
+  const unknown=await rawPost(rawTool(fixture,{},modern),extra);
+  assert.equal(unknown.status,200);assert.equal((await wire(unknown)).error.code,-32602);
+  const unknownKey=await rawPost(rawTool('search_skills',{[fixture]:true},modern),modern?modernHeaders('search_skills'):{});
+  assert.equal(unknownKey.status,200);assert.equal((await wire(unknownKey)).result.isError,true);
+ }
+ const mismatch=await rawPost(rawTool('search_skills',{},true),{...modernHeaders('search_skills'),'Mcp-Name':fixture});
+ assert.equal(mismatch.status,400);assert.equal((await wire(mismatch)).error.code,-32020);
+ console.log('workerd protocol boundary: ID correlation, unsafe ID, notification, both-era tool error redaction and modern header mismatch PASS');
  const token=await mf.dispatchFetch(new URL('/.well-known/openai-apps-challenge',endpoint));assert.equal(await token.text(),'synthetic-test-challenge');
  console.log('workerd legacy: initialize, 5 tool calls, negative path, origin, batch, size and challenge PASS');
  const modern=new ModernClient({name:'worker-modern-smoke',version:'1.0.0'},{versionNegotiation:{mode:{pin:'2026-07-28'}}});
